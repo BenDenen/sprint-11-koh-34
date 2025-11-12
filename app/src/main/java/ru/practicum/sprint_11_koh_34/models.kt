@@ -1,8 +1,13 @@
 package ru.practicum.sprint_11_koh_34
 
+import com.google.gson.JsonDeserializationContext
+import com.google.gson.JsonDeserializer
+import com.google.gson.JsonElement
 import com.google.gson.TypeAdapter
+import com.google.gson.annotations.SerializedName
 import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonWriter
+import java.lang.reflect.Type
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -17,20 +22,74 @@ data class Data(
     val items: List<NewsItem>
 )
 
-data class NewsItem(
-    val id: String,
-    val title: String,
-    val type: String,
-    val created: Date,
+sealed class NewsItem {
 
-)
+    abstract val id: Int
+    abstract val title: String
+    abstract val type: String
+    abstract val created: Date
+
+    class Sport(
+        override val id: Int,
+        override val title: String,
+        override val type: String,
+        override val created: Date,
+        val specificPropertyForSport: String
+    ) : NewsItem()
+
+    class Since(
+        override val id: Int,
+        override val title: String,
+        override val type: String,
+        override val created: Date,
+        @SerializedName("specific_property_for_science")
+        val specificPropertyForScience: String
+    ) : NewsItem()
+
+    class Default(
+        override val id: Int,
+        override val title: String,
+        override val type: String,
+        override val created: Date
+
+    ): NewsItem()
+
+}
+
+//data class NewsItem(
+//    val id: Int,
+//    val title: String,
+//    val type: String,
+//    val created: Date,
+//    val specificPropertyForSport: String?,
+//    @SerializedName("specific_property_for_science")
+//    val specificPropertyForScience:String?
+//
+//)
 
 
+class NewsTypeAdapter() : JsonDeserializer<NewsItem> {
+
+    override fun deserialize(
+        json: JsonElement,
+        typeOfT: Type,
+        context: JsonDeserializationContext
+    ): NewsItem? {
+        val typeString = json.asJsonObject.getAsJsonPrimitive("type").asString
+        return when(typeString) {
+            "sport" -> context.deserialize(json,NewsItem.Sport::class.java)
+            "science" -> context.deserialize(json,NewsItem.Since::class.java)
+            else -> context.deserialize(json,NewsItem.Default::class.java)
+        }
+    }
+
+}
 
 class CustomDateTypeAdapter : TypeAdapter<Date>() {
 
     // https://ru.wikipedia.org/wiki/ISO_8601
     companion object {
+
         const val FORMAT_PATTERN = "yyyy-MM-DD'T'hh:mm:ss:SSS"
     }
 
@@ -42,5 +101,5 @@ class CustomDateTypeAdapter : TypeAdapter<Date>() {
     override fun read(`in`: JsonReader): Date {
         return formatter.parse(`in`.nextString())
     }
-    
+
 }
